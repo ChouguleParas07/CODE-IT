@@ -4,6 +4,7 @@ import { createMatchMedia } from "../utils/matchMedia";
 import { room } from "../../three/objects/room";
 import { lab } from "../../three/objects/lab";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 let inMM: gsap.MatchMedia | null = null;
 let outTl: gsap.core.Timeline | null = null;
@@ -198,11 +199,55 @@ const setupSectionsAnimation = ({
   tlDetails: gsap.core.Timeline;
 }) => {
   sectionsMm = createMatchMedia((_context, { isLandscape }) => {
+    if (isLandscape) {
+      gsap.set([contentDetails, contentDescription, contentServices], {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+      });
+
+      const DETAILS_THRESHOLD = 0.03;
+      const DESCRIPTION_THRESHOLD = 0.24;
+      const SERVICES_THRESHOLD = 0.46;
+
+      const panels = [
+        { threshold: DETAILS_THRESHOLD, timeline: tlDetails, active: false },
+        { threshold: DESCRIPTION_THRESHOLD, timeline: tlDescription, active: false },
+        { threshold: SERVICES_THRESHOLD, timeline: tlServices, active: false },
+      ];
+
+      const syncPanels = (progress: number) => {
+        for (const panel of panels) {
+          const shouldBeActive = progress >= panel.threshold;
+          if (shouldBeActive !== panel.active) {
+            panel.active = shouldBeActive;
+            if (shouldBeActive) {
+              panel.timeline.play();
+            } else {
+              panel.timeline.reverse();
+            }
+          }
+        }
+      };
+
+      const st = ScrollTrigger.create({
+        trigger: about,
+        start: "top 35%",
+        end: "bottom bottom",
+        onUpdate: (self) => syncPanels(self.progress),
+        onRefresh: (self) => syncPanels(self.progress),
+      });
+
+      syncPanels(st.progress);
+      return;
+    }
+
+    // Mobile / portrait: smoothly cycle description and skills cards above ProgressCount
     const tl = gsap.timeline({
       duration: 1,
       scrollTrigger: {
         trigger: about,
-        start: isLandscape ? "top 35%" : "top 25%",
+        start: "top 25%",
         end: "bottom bottom",
         scrub: true,
       },
@@ -211,75 +256,40 @@ const setupSectionsAnimation = ({
     const completed = { value: false };
     tl.to(completed, { value: true, duration: 0 }, 1);
 
-    if (isLandscape) {
-      // Equal spacing between three animations: 0, 0.275, 0.55
-      const DETAILS_DELAY = 0;
-      const DESCRIPTION_DELAY = 0.4;
-      const SERVICES_DELAY = 0.8;
+    const DESCRIPTION_DELAY = 0;
+    const SERVICES_DELAY = 0.55;
 
-      // Details animation (first, only on landscape)
-      tl.fromTo(contentDetails, { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "power1.out" }, DETAILS_DELAY);
-      //tl.fromTo(contentDetails, { y: "12.5vh" }, { y: "0vh", duration: 0.35, ease: "none" }, DETAILS_DELAY);
-      tl.add(() => {
-        tlDetails?.play();
-      }, DETAILS_DELAY);
+    tl.fromTo(
+      contentDescription,
+      { opacity: 0, y: "8vh", scale: 0.96 },
+      { opacity: 1, y: "0vh", scale: 1, duration: 0.15, ease: "power2.out" },
+      DESCRIPTION_DELAY,
+    );
+    tl.to(
+      contentDescription,
+      { opacity: 0, y: "-6vh", scale: 0.97, duration: 0.14, ease: "power2.in" },
+      SERVICES_DELAY - 0.1,
+    );
+    tl.add(() => {
+      tlDescription?.play();
+    }, DESCRIPTION_DELAY);
 
-      // Description animation
-      tl.fromTo(
-        contentDescription,
-        { opacity: 0 },
-        { opacity: 1, duration: 0.15, ease: "power1.out" },
-        DESCRIPTION_DELAY,
-      );
-      //tl.fromTo(contentDescription, { y: "12.5vh" }, { y: "0vh", duration: 0.35, ease: "none" }, DESCRIPTION_DELAY);
-      tl.add(() => {
-        tlDescription?.play();
-      }, DESCRIPTION_DELAY);
+    tl.fromTo(
+      contentServices,
+      { opacity: 0, y: "8vh", scale: 0.96 },
+      { opacity: 1, y: "0vh", scale: 1, duration: 0.15, ease: "power2.out" },
+      SERVICES_DELAY,
+    );
+    tl.add(() => {
+      tlServices?.play();
+    }, SERVICES_DELAY);
 
-      // Services animation
-      tl.fromTo(contentServices, { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "power1.out" }, SERVICES_DELAY);
-      //tl.fromTo(contentServices, { y: "12.5vh" }, { y: 0, duration: 0.35, ease: "none" }, SERVICES_DELAY);
-      tl.add(() => {
-        tlServices?.play();
-      }, SERVICES_DELAY);
-    } else {
-      // Mobile: only description and services (details hidden on portrait)
-      const DESCRIPTION_DELAY = 0;
-      const SERVICES_DELAY = 0.6;
-
-      // Details animation disabled - BoxDetails is hidden on portrait
-
-      // Description animation
-      tl.fromTo(
-        contentDescription,
-        { opacity: 0, y: "10vh" },
-        { opacity: 1, y: "0vh", duration: 0.15, ease: "power1.out" },
-        DESCRIPTION_DELAY,
-      );
-      tl.to(contentDescription, { opacity: 0, y: "-10vh", duration: 0.15, ease: "power1.out" }, SERVICES_DELAY - 0.075);
-      tl.add(() => {
-        tlDescription?.play();
-      }, DESCRIPTION_DELAY);
-
-      // Services animation
-      tl.fromTo(
-        contentServices,
-        { opacity: 0, y: "10vh" },
-        { opacity: 1, y: "0vh", duration: 0.15, ease: "power1.out" },
-        SERVICES_DELAY,
-      );
-      tl.add(() => {
-        tlServices?.play();
-      }, SERVICES_DELAY);
-
-      // ProgressCount animation - fade in on portrait, never fade out
-      tl.fromTo(
-        contentProgressCount,
-        { opacity: 0, y: "10vh" },
-        { opacity: 1, y: "0vh", duration: 0.15, ease: "power1.out" },
-        DESCRIPTION_DELAY,
-      );
-    }
+    tl.fromTo(
+      contentProgressCount,
+      { opacity: 0, y: "10vh" },
+      { opacity: 1, y: "0vh", duration: 0.15, ease: "power2.out" },
+      DESCRIPTION_DELAY,
+    );
   });
 };
 

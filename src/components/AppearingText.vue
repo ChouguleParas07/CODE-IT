@@ -142,6 +142,9 @@ onBeforeUnmount(() => {
 
 .appearing-text-value {
   position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
 }
 
 .appearing-text-clone {

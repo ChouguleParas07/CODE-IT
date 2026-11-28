@@ -1,285 +1,182 @@
 <script setup lang="ts">
-import { computed, ref, watchEffect, onBeforeUnmount } from "vue";
-import gsap from "gsap";
-import { locale } from "../../../i18n/store";
+import { computed } from "vue";
+import { Vector3 } from "three";
 import { t } from "../../../i18n/utils/translate";
 import AppearingText from "../../../components/AppearingText.vue";
-import { BREAKPOINTS } from "../../../utils/sizes";
-import { Vector3 } from "three";
-import ProjectedElement from "../../../components/ProjectedElement.vue";
+import HologramCallout from "../../../components/HologramCallout.vue";
 
-const point = new Vector3(0.75, 2.75, 6.75);
-
-const wrapperRef = ref<HTMLDivElement | null>(null);
-const timelines = ref<{ timeline: gsap.core.Timeline; delay: number }[]>([]);
-const subRefs = ref<HTMLParagraphElement[]>([]);
-let matchMedia: gsap.MatchMedia | null = null;
+const point = new Vector3(0.75, 2.58, 6.75);
 
 const emit = defineEmits<{
   "timeline:created": [timeline: gsap.core.Timeline];
 }>();
 
-watchEffect((onInvalidate) => {
-  const wrapperEl = wrapperRef.value;
-  if (!wrapperEl) return;
-
-  if (matchMedia) {
-    matchMedia.revert();
-    matchMedia = null;
-  }
-
-  matchMedia = gsap.matchMedia();
-
-  matchMedia.add(
-    {
-      isMobile: `(max-width: ${BREAKPOINTS.md - 1}px)`,
-      isDesktop: `(min-width: ${BREAKPOINTS.md}px)`,
-    },
-    (context) => {
-      const { conditions } = context;
-      const { isMobile } = conditions as { isMobile: boolean; isDesktop: boolean };
-
-      const tl = gsap.timeline({
-        paused: true,
-      });
-
-      // Only animate clipPath on desktop
-      if (!isMobile) {
-        tl.fromTo(
-          wrapperEl,
-          { clipPath: "inset(0% 100% 0% 0%)" },
-          { clipPath: "inset(0% 0% 0% 0%)", duration: 0.4, ease: "none" },
-          0,
-        );
-      } else {
-        // On mobile, ensure clipPath is set to visible immediately
-        gsap.set(wrapperEl, { clipPath: "inset(0% 0% 0% 0%)" });
-      }
-
-      for (let i = 0; i < timelines.value.length; i++) {
-        const item = timelines.value[i];
-        if (!item) continue;
-        tl.add(() => {
-          item.timeline.restart(true);
-        }, item.delay + 0.25);
-      }
-
-      // Only fade in on desktop
-      if (!isMobile && subRefs.value.length > 0) {
-        const subItems = subRefs.value.filter((ref) => ref !== null && ref !== undefined);
-        if (subItems.length > 0) {
-          tl.fromTo(subItems, { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.1 }, 0.3);
-        }
-      } else if (isMobile && subRefs.value.length > 0) {
-        // On mobile, ensure opacity is 1 immediately
-        const subItems = subRefs.value.filter((ref) => ref !== null && ref !== undefined);
-        if (subItems.length > 0) {
-          gsap.set(subItems, { opacity: 1 });
-        }
-      }
-
-      emit("timeline:created", tl);
-
-      // Return cleanup function
-      return () => {
-        tl.kill();
-      };
-    },
-  );
-
-  onInvalidate(() => {
-    if (matchMedia) {
-      matchMedia.revert();
-      matchMedia = null;
-    }
-  });
-});
-
-onBeforeUnmount(() => {
-  if (matchMedia) {
-    matchMedia.revert();
-  }
-});
-
-const handleTimelineCreated = (timeline: gsap.core.Timeline, delay: number) => {
-  const updatedTimelines = [...timelines.value, { timeline, delay }];
-  timelines.value = updatedTimelines;
-};
-
-const SERVICES_EN = [
-  { name: "Python, Java, TS, SQL" },
-  { name: "React, Next, Tailwind" },
-  { name: "FastAPI, Node, Django" },
-  { name: "Postgres, MySQL, Redis" },
-  { name: "Docker, Git, REST APIs" },
-] as const satisfies { name: string }[];
-
-const SERVICES_HI = [
-  { name: "Python, Java, TS, SQL" },
-  { name: "React, Next, Tailwind" },
-  { name: "FastAPI, Node, Django" },
-  { name: "Postgres, MySQL, Redis" },
-  { name: "Docker, Git, REST APIs" },
-] as const satisfies { name: string }[];
-
-const services = computed(() => {
-  return locale.value === "en" ? SERVICES_EN : SERVICES_HI;
-});
+const stackCategories = computed(() => [
+  {
+    key: "lang",
+    label: t("hud-cat-lang"),
+    items: ["Python", "Java", "TypeScript", "JS", "SQL"],
+  },
+  {
+    key: "front",
+    label: t("hud-cat-front"),
+    items: ["React.js", "Next.js", "Vue", "Tailwind", "Redux"],
+  },
+  {
+    key: "back",
+    label: t("hud-cat-back"),
+    items: ["FastAPI", "Django", "Node.js", "NestJS", "REST"],
+  },
+  {
+    key: "data",
+    label: t("hud-cat-data"),
+    items: ["PostgreSQL", "MySQL", "Redis", "Docker", "Celery"],
+  },
+]);
 </script>
 
 <template>
-  <ProjectedElement :point="point">
-    <div ref="wrapperRef" class="box-services">
-      <div class="box-services-content">
-        <div class="box-services-title">
-          <AppearingText
-            :text="t('services')"
-            :steps="1"
-            :duration="0.35"
-            @timeline:created="(tl: gsap.core.Timeline) => handleTimelineCreated(tl, 0)"
-          />
-        </div>
-        <div class="box-services-list">
-          <div class="box-services-list-item" v-for="(service, index) in services" :key="service.name">
-            <p class="box-services-list-item-name">
-              <AppearingText
-                :text="service.name"
-                :steps="1"
-                :duration="0.35"
-                @timeline:created="(tl: gsap.core.Timeline) => handleTimelineCreated(tl, 0.15 + index * 0.1)"
-              />
-            </p>
+  <HologramCallout
+    class="box-services-callout"
+    :point="point"
+    side="right"
+    :title="t('hud-stack-title')"
+    :badge="t('hud-stack-badge')"
+    compact
+    footer
+    @timeline:created="(tl: gsap.core.Timeline) => emit('timeline:created', tl)"
+  >
+    <template #default="{ registerText }">
+      <div class="box-services">
+        <div
+          v-for="(category, catIndex) in stackCategories"
+          :key="category.key"
+          class="box-services-row"
+        >
+          <div class="box-services-cat">
+            <span class="box-services-cat-index">0{{ catIndex + 1 }}</span>
+            <AppearingText
+              :text="category.label"
+              :steps="1"
+              :duration="0.28"
+              @timeline:created="(tl: gsap.core.Timeline) => registerText(`cat-${category.key}`, tl, catIndex * 0.08)"
+            />
+          </div>
+
+          <div class="box-services-chips">
+            <span
+              v-for="item in category.items"
+              :key="item"
+              class="box-services-chip hud-stagger"
+            >
+              {{ item }}
+            </span>
           </div>
         </div>
       </div>
-    </div>
-  </ProjectedElement>
+    </template>
+  </HologramCallout>
 </template>
 
 <style scoped lang="scss">
+.box-services-callout {
+  --callout-width: 368px;
+  --callout-max-width: calc(var(--svw) * 35);
+
+  @media (orientation: landscape) and (min-height: 680px) {
+    --callout-width: 444px;
+    --callout-max-width: calc(var(--svw) * 35);
+  }
+}
+
 .box-services {
-  --line-length: min(48px, calc(var(--svw) * 5));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 
-  position: absolute;
-  bottom: var(--count-height);
-  width: calc(100% - var(--space-outer) * 2);
-  left: var(--space-outer);
-
-  @include mixins.landscape {
-    width: 480px;
-    max-width: calc(var(--svw) * 37);
-    padding-left: var(--line-length);
-    position: relative;
-    left: 0;
-    bottom: 0;
-    padding-top: 3px;
-    transform: translate(0, -50%);
+  @media (orientation: landscape) and (min-height: 680px) {
+    gap: 8px;
   }
 
-  @include mixins.landscape-large {
-    width: 380px;
-    max-width: calc(var(--svw) * 36);
-  }
-
-  &::after,
-  &::before {
-    display: none;
-
-    @include mixins.landscape {
-      display: block;
-    }
-  }
-
-  &::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    left: 0;
-    width: 11px;
-    height: 11px;
-    background-color: var(--color-cyan-400);
-    border-radius: 50%;
-  }
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    left: 0;
-    height: 0;
-    border-top: var(--stroke-sm) solid var(--color-cyan-400);
-
-    @include mixins.landscape {
-      width: var(--line-length);
-    }
-  }
-
-  &-content {
-    border: var(--stroke-sm) solid var(--color-cyan-400);
-    border-radius: var(--radius-md);
-    background: linear-gradient(to bottom, var(--color-hologram-top) 0%, var(--color-hologram-bottom) 100%);
+  &-row {
     display: flex;
     flex-direction: column;
-    gap: var(--space-sm);
-    padding: var(--space-sm) var(--space-md);
+    gap: 3px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(52, 191, 255, 0.16);
 
-    @include mixins.landscape {
-      padding: var(--space-xs) var(--space-sm);
+    &:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
     }
 
-    @include mixins.mq("md") {
-      padding: var(--space-sm) var(--space-md);
+    @media (orientation: landscape) and (min-height: 680px) {
+      gap: 4px;
+      padding-bottom: 7px;
     }
   }
 
-  &-list {
+  &-cat {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-xs);
-
-    &-item {
-      display: flex;
-      flex-direction: column;
-      padding-left: 18px;
-      position: relative;
-
-      &::before {
-        content: "";
-        position: absolute;
-        left: 2px;
-        top: 6px;
-        width: 4px;
-        height: 4px;
-        background-color: var(--color-text-cyan-400);
-        border-radius: 50%;
-      }
-
-      &-name {
-        font-size: var(--font-size-md);
-
-        @include mixins.landscape {
-          font-size: var(--font-size-sm);
-        }
-
-        @include mixins.landscape-large {
-          font-size: var(--font-size-lg);
-        }
-      }
-    }
-  }
-
-  &-title {
-    font-size: var(--font-size-title-xs);
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
     font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #7ee8ff;
 
-    @include mixins.landscape {
-      font-size: var(--font-size-title-xxs);
+    @media (orientation: landscape) and (min-height: 680px) {
+      font-size: 11px;
     }
 
-    @include mixins.landscape-large {
-      font-size: var(--font-size-title-xs);
+    &-index {
+      color: var(--color-cyan-400);
+      opacity: 0.85;
+    }
+  }
+
+  &-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    @media (orientation: landscape) and (min-height: 680px) {
+      gap: 5px;
+    }
+  }
+
+  &-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(52, 191, 255, 0.36);
+    background: rgba(0, 110, 190, 0.18);
+    color: var(--color-text-cyan-400);
+    font-size: 11px;
+    line-height: 1.25;
+    white-space: nowrap;
+    transition:
+      border-color 0.18s ease,
+      background-color 0.18s ease,
+      color 0.18s ease,
+      box-shadow 0.18s ease,
+      transform 0.18s ease;
+
+    @media (orientation: landscape) and (min-height: 680px) {
+      font-size: 12.5px;
+      padding: 3px 8px;
+    }
+
+    @include mixins.hover {
+      &:hover {
+        border-color: #7ee8ff;
+        background: rgba(52, 191, 255, 0.28);
+        color: #ffffff;
+        box-shadow: 0 0 10px rgba(52, 191, 255, 0.4);
+        transform: translateY(-1px);
+      }
     }
   }
 }

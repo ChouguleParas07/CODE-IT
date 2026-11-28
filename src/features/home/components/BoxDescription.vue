@@ -1,250 +1,209 @@
 <script setup lang="ts">
-import { ref, watchEffect, onBeforeUnmount } from "vue";
-import gsap from "gsap";
-import { BREAKPOINTS } from "../../../utils/sizes";
+import { computed } from "vue";
 import { Vector3 } from "three";
-import ProjectedElement from "../../../components/ProjectedElement.vue";
 import { t } from "../../../i18n/utils/translate";
 import AppearingText from "../../../components/AppearingText.vue";
+import HologramCallout from "../../../components/HologramCallout.vue";
+import HologramBoxLine from "../../../components/HologramBoxLine.vue";
 import PinIcon from "../../../components/icons/Pin.vue";
 
-const point = new Vector3(-0.9, 2, 6.75);
-
-const wrapperRef = ref<HTMLDivElement | null>(null);
-const timelines = ref<{ timeline: gsap.core.Timeline; delay: number }[]>([]);
-let matchMedia: gsap.MatchMedia | null = null;
+const point = new Vector3(-0.88, 1.48, 6.75);
 
 const emit = defineEmits<{
   "timeline:created": [timeline: gsap.core.Timeline];
 }>();
 
-watchEffect((onInvalidate) => {
-  const wrapperEl = wrapperRef.value;
-  if (!wrapperEl) return;
-
-  // Clean up previous matchMedia
-  if (matchMedia) {
-    matchMedia.revert();
-    matchMedia = null;
-  }
-
-  // Initialize GSAP matchMedia
-  matchMedia = gsap.matchMedia();
-
-  matchMedia.add(
-    {
-      isMobile: `(max-width: ${BREAKPOINTS.md - 1}px)`,
-      isDesktop: `(min-width: ${BREAKPOINTS.md}px)`,
-    },
-    (context) => {
-      const { conditions } = context;
-      const { isMobile } = conditions as { isMobile: boolean; isDesktop: boolean };
-
-      const tl = gsap.timeline({
-        paused: true,
-      });
-
-      // Only animate clipPath on desktop
-      if (!isMobile) {
-        tl.fromTo(
-          wrapperEl,
-          { clipPath: "inset(0% 0% 0% 100%)" },
-          { clipPath: "inset(0% 0% 0% 0%)", duration: 0.3, ease: "none" },
-          0,
-        );
-      } else {
-        // On mobile, ensure clipPath is set to visible immediately
-        gsap.set(wrapperEl, { clipPath: "inset(0% 0% 0% 0%)" });
-      }
-
-      for (let i = 0; i < timelines.value.length; i++) {
-        const item = timelines.value[i];
-        if (!item) continue;
-        tl.add(() => {
-          item.timeline.restart(true);
-        }, item.delay + 0.15);
-      }
-
-      emit("timeline:created", tl);
-
-      // Return cleanup function
-      return () => {
-        tl.kill();
-      };
-    },
-  );
-
-  onInvalidate(() => {
-    if (matchMedia) {
-      matchMedia.revert();
-      matchMedia = null;
-    }
-  });
-});
-
-onBeforeUnmount(() => {
-  if (matchMedia) {
-    matchMedia.revert();
-  }
-});
-
-const handleTimelineCreated = (timeline: gsap.core.Timeline, delay: number) => {
-  const updatedTimelines = [...timelines.value, { timeline, delay }];
-  timelines.value = updatedTimelines;
-};
+const metrics = computed(() => [
+  { key: "stat-1", value: t("hud-stat-1-val"), label: t("hud-stat-1-label") },
+  { key: "stat-2", value: t("hud-stat-2-val"), label: t("hud-stat-2-label") },
+  { key: "stat-3", value: t("hud-stat-3-val"), label: t("hud-stat-3-label") },
+]);
 </script>
 
 <template>
-  <ProjectedElement :point="point">
-    <div ref="wrapperRef" class="box-description">
-      <div class="box-description-content">
+  <HologramCallout
+    class="box-description-callout"
+    :point="point"
+    side="left"
+    :title="t('hud-overview-title')"
+    :badge="t('hud-overview-badge')"
+    compact
+    footer
+    @timeline:created="(tl: gsap.core.Timeline) => emit('timeline:created', tl)"
+  >
+    <template #default="{ registerText }">
+      <div class="box-description">
         <div class="box-description-details">
-          <p class="box-description-details-name">Paras</p>
+          <div>
+            <p class="box-description-details-name">Paras Chougule</p>
+            <p class="box-description-details-role">{{ t("hud-role") }}</p>
+          </div>
           <div class="box-description-details-location">
             <PinIcon class="box-description-details-location-icon" />
             <p class="box-description-details-location-copy">{{ t("germany") }}</p>
           </div>
         </div>
-        <div class="box-description-line"></div>
+
+        <HologramBoxLine class="box-description-mobile-line" />
+
         <div class="box-description-copy">
           <AppearingText
             :text="t('about-tagline')"
             :steps="3"
-            :duration="0.7"
-            @timeline:created="(tl: gsap.core.Timeline) => handleTimelineCreated(tl, 0)"
+            :duration="0.65"
+            @timeline:created="(tl: gsap.core.Timeline) => registerText('tagline', tl, 0)"
           />
         </div>
+
+        <HologramBoxLine class="hud-stagger" />
+
+        <div class="box-description-metrics">
+          <div v-for="metric in metrics" :key="metric.key" class="box-description-metric hud-stagger">
+            <span class="box-description-metric-value">{{ metric.value }}</span>
+            <span class="box-description-metric-label">{{ metric.label }}</span>
+          </div>
+        </div>
       </div>
-    </div>
-  </ProjectedElement>
+    </template>
+  </HologramCallout>
 </template>
 
 <style scoped lang="scss">
+.box-description-callout {
+  --callout-width: 348px;
+  --callout-max-width: calc(var(--svw) * 33);
+
+  @media (orientation: landscape) and (min-height: 680px) {
+    --callout-width: 390px;
+    --callout-max-width: calc(var(--svw) * 32);
+  }
+}
+
 .box-description {
-  --line-length: min(48px, calc(var(--svw) * 5));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 
-  gap: var(--space-xxs);
-  position: absolute;
-  bottom: var(--count-height);
-  width: calc(100% - var(--space-outer) * 2);
-  left: var(--space-outer);
-
-  @include mixins.landscape {
-    position: relative;
-    left: 0;
-    bottom: 0;
-    width: 480px;
-    max-width: calc(var(--svw) * 38);
-    transform: translate(-100%, -50%);
-    padding-top: 3px;
-    padding-right: var(--line-length);
+  @media (orientation: landscape) and (min-height: 680px) {
+    gap: 9px;
   }
 
-  @include mixins.landscape-large {
-    width: 410px;
-    max-width: calc(var(--svw) * 32);
-  }
-
-  &-line {
-    width: 100%;
-    height: 1px;
-    background-color: var(--color-cyan-400);
-
+  &-mobile-line {
     @include mixins.landscape {
       display: none;
     }
   }
 
   &-details {
-    padding: var(--space-sm) var(--space-md);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-sm);
 
     @include mixins.landscape {
       display: none;
     }
 
     &-name {
-      font-size: var(--font-size-title-xs);
+      font-size: var(--font-size-title-xxs);
       font-weight: 700;
+      color: var(--color-text-cyan-400);
+      line-height: 1.15;
+    }
+
+    &-role {
+      font-size: 11px;
+      color: #7ee8ff;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
     }
 
     &-location {
       display: flex;
       align-items: center;
-      gap: var(--space-xs);
+      gap: 6px;
+      white-space: nowrap;
 
       &-icon {
-        width: var(--icon-size-xs);
-        --icon-color: var(--color-white-400);
-        transform: translateY(-1px);
+        width: 14px;
+        --icon-color: var(--color-cyan-400);
+        flex-shrink: 0;
       }
 
       &-copy {
-        font-size: var(--font-size-md);
-      }
-    }
-  }
-
-  &::after,
-  &::before {
-    display: none;
-
-    @include mixins.landscape {
-      display: block;
-    }
-  }
-
-  &::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    right: 0;
-    width: 11px;
-    height: 11px;
-    background-color: var(--color-cyan-400);
-    border-radius: 50%;
-  }
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    right: 0;
-    width: var(--line-length);
-    height: 0;
-    border-top: var(--stroke-sm) solid var(--color-cyan-400);
-  }
-
-  &-content {
-    border: var(--stroke-sm) solid var(--color-cyan-400);
-    border-radius: var(--radius-md);
-    background: linear-gradient(to bottom, var(--color-hologram-top) 0%, var(--color-hologram-bottom) 100%);
-
-    @include mixins.landscape {
-      padding: var(--space-xs) var(--space-sm);
-
-      @include mixins.mq("md") {
-        padding: var(--space-sm) var(--space-md);
+        font-size: var(--font-size-xs);
+        color: var(--color-text-cyan-300);
       }
     }
   }
 
   &-copy {
     will-change: opacity;
-    font-size: var(--font-size-md);
-    padding: var(--space-sm) var(--space-md);
+    font-size: 12px;
+    line-height: 1.38;
+    color: var(--color-text-cyan-400);
 
-    @include mixins.landscape {
-      padding: 0;
-      font-size: var(--font-size-sm);
+    @media (orientation: landscape) and (min-height: 680px) {
+      font-size: var(--font-size-md);
+      line-height: 1.42;
+    }
+  }
+
+  &-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+
+    @media (orientation: landscape) and (min-height: 680px) {
+      gap: 8px;
+    }
+  }
+
+  &-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(52, 191, 255, 0.32);
+    background: rgba(0, 108, 184, 0.16);
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
+
+    @include mixins.hover {
+      &:hover {
+        border-color: var(--color-cyan-400);
+        background: rgba(52, 191, 255, 0.22);
+        box-shadow: 0 0 12px rgba(52, 191, 255, 0.25);
+      }
     }
 
-    @include mixins.landscape-large {
-      font-size: var(--font-size-lg);
+    &-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: #8cecff;
+      line-height: 1.15;
+      text-shadow: 0 0 10px rgba(52, 191, 255, 0.45);
+
+      @media (orientation: landscape) and (min-height: 680px) {
+        font-size: 17px;
+      }
+    }
+
+    &-label {
+      font-size: 10px;
+      color: var(--color-text-cyan-300);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+
+      @media (orientation: landscape) and (min-height: 680px) {
+        font-size: 11px;
+      }
     }
   }
 }

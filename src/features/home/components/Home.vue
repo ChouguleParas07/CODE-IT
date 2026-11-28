@@ -232,6 +232,7 @@ watch(
   width: 100%;
   display: flex;
   flex-direction: column;
+  pointer-events: none;
 
   &-spacer {
     display: none;
@@ -251,10 +252,16 @@ watch(
   max-height: calc(var(--lvh) * 100);
   min-height: calc(var(--lvh) * 100);
   overflow: hidden;
+  pointer-events: auto;
 }
 
 .intro-about-hidden {
   visibility: hidden;
+  pointer-events: none;
+
+  :deep(*) {
+    pointer-events: none !important;
+  }
 }
 
 .intro-sticky {
@@ -267,6 +274,7 @@ watch(
   z-index: -1;
   display: flex;
   align-items: flex-end;
+  pointer-events: none;
 
   &-visible {
     position: sticky;
